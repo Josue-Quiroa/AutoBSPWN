@@ -10,6 +10,21 @@
 # options in Super+Alt+F12). With record_with_present=1 in the state file it also starts a
 # recording on --on and stops it (and tells you the file) on --off.
 # Saved in ~/.config/autobspwn/state (present=1), so it survives reloads and reboots.
+# Fast-path for polybar --bar (polled every 2s): avoid sourcing lib.sh when idle
+if [ "${1:-}" = --bar ]; then
+  _st="${AUTOBSPWN_STATE:-$HOME/.config/autobspwn/state}"
+  _cache="${XDG_CACHE_HOME:-$HOME/.cache}/autobspwn"
+  _pres=0
+  if [ -r "$_st" ]; then
+    while IFS= read -r _line || [ -n "$_line" ]; do
+      case "$_line" in present=*) _pres=${_line#present=} ;; esac
+    done <"$_st"
+  fi
+  if [ "$_pres" != 1 ] && [ ! -s "$_cache/record.pid" ]; then
+    printf '\n'
+    exit 0
+  fi
+fi
 # shellcheck source=/dev/null
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
 

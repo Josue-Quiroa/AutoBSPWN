@@ -51,8 +51,8 @@ node_id() {
 }
 
 wait_id() {
-  local id
-  for _ in $(seq 1 25); do
+  local id i
+  for ((i = 0; i < 25; i++)); do
     id=$(node_id) && [ -n "$id" ] && { printf '%s\n' "$id"; return 0; }
     sleep 0.1
   done

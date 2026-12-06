@@ -116,7 +116,7 @@ stop() {   # stop [quiet]  → prints the saved file
   r=$(running) || { echo "[i] no hay ninguna grabación en curso"; return 0; }
   IFS=$'\t' read -r pid file origin <<<"$r"
   kill -INT "$pid" 2>/dev/null || true
-  for i in $(seq 1 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+  for ((i = 0; i < 50; i++)); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
   kill -0 "$pid" 2>/dev/null && { kill -TERM "$pid" 2>/dev/null || true; sleep 0.5; }
   rm -f "$PIDF"
   if [ -s "$file" ]; then

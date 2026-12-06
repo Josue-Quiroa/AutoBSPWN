@@ -37,8 +37,9 @@ ab_need_rofi
 conv=
 if ab_has magick; then conv=magick; elif ab_has convert; then conv=convert; fi
 thumb() {
-  local f=$1 t
-  t="$THUMBS/$(basename "${f%.*}").jpg"
+  local f=$1 b t
+  b=$(basename "$f")
+  t="$THUMBS/${b//./_}.jpg"
   if [ -n "$conv" ] && { [ ! -s "$t" ] || [ "$f" -nt "$t" ]; }; then
     "$conv" "${f}[0]" -thumbnail 480x270^ -gravity center -extent 480x270 -quality 82 "$t" 2>/dev/null || rm -f "$t"
   fi

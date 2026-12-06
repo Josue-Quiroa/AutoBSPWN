@@ -353,9 +353,13 @@ ab_scope_guard() {
 
 # First real binary called <name> in PATH, skipping AutoBSPWN's scope wrappers
 ab_real_bin() {
-  local name=$1 d IFS=:
+  local name=$1 d target IFS=:
   for d in $PATH; do
     [ -n "$d" ] && [ -x "$d/$name" ] && [ ! -d "$d/$name" ] || continue
+    if [ -L "$d/$name" ]; then
+      target=$(readlink "$d/$name" 2>/dev/null || true)
+      [ "${target##*/}" = autobspwn ] && continue
+    fi
     grep -q 'AUTOBSPWN-SCOPE-WRAPPER' "$d/$name" 2>/dev/null && continue
     printf '%s\n' "$d/$name"; return 0
   done
@@ -385,9 +389,13 @@ ab_root() {
 AB_STATE="${AUTOBSPWN_STATE:-$HOME/.config/autobspwn/state}"
 
 ab_state_get() {   # ab_state_get <key> [default]
-  local k=$1 d=${2:-} v=''
+  local k=$1 d=${2:-} v='' line
   if [ -r "$AB_STATE" ]; then
-    v=$(awk -v k="$k" 'index($0, k "=") == 1 { v = substr($0, length(k) + 2) } END { print v }' "$AB_STATE" 2>/dev/null)
+    while IFS= read -r line || [ -n "$line" ]; do
+      case "$line" in
+        "${k}="*) v=${line#"${k}="} ;;
+      esac
+    done <"$AB_STATE"
   fi
   printf '%s\n' "${v:-$d}"
 }
