@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# AutoBSPWN v3.4.5 - BSPWM desktop installer
+# AutoBSPWN v3.5.0 - BSPWM desktop installer
 # Target: Parrot OS Home Edition (Parrot 6 "lory" / Debian 12 MATE and Parrot 7 "echo" /
 #         Debian 13 KDE). Also Parrot Security and Kali Linux.
+# v3.5.0: hybrid Rust + Bash architecture — single static multicall `autobspwn` binary (scope-check,
+#       nmap/ffuf wrapper, setFocus/clearFocus/targetFav/extractHosts/bar-target, loot, note, tscan,
+#       theme-sync, doctor, update/rollback & fast deploy engine), `--force` overwrite flag, and
+#       zero-fork hot paths across Polybar/bspwm Bash scripts. VMware monitors.sh kept native Bash.
 # v3.4.4: VMware / VirtualBox 1 <-> 2 screens: real mode change ("kick") + layout, once per
 #       transition; flock'd applies, single watcher, sxhkd reloaded; Super+Alt+Shift+r = --fix.
 # v3.4.3: VMware leaving 2-monitor / full-screen mode: ghost monitors removed (windows kept),
@@ -47,12 +51,13 @@ cd "$SCRIPT_DIR"
 
 : "${USER:=$(id -un)}"
 export USER
-VERSION="3.4.5"
+VERSION="3.5.0"
 NICKNAME="${NICKNAME:-}"   # v3: ignored (wallpapers no longer carry text); kept so old commands still work
 SKIP_UPGRADE=0
 SKIP_FONTS=0
 DISABLE_BACKPORTS=0
 UPDATE_ONLY=0
+FORCE=0
 YES=0
 TOOLS_MODE="${AUTOBSPWN_TOOLS:-}"   # none|basic|pentest|full|custom:a,b ; empty = ask
 TOOLS_PKGS=()
@@ -88,6 +93,9 @@ Opciones:
   --update               Sólo sincronizar configs, scripts, temas, wallpapers y ATAJOS
                          (sin apt, sin upgrade, sin fuentes, sin tools; con backup). Es lo
                          que ejecuta autobspwn-update tras el git pull. No pisa tus ediciones.
+  -f, --force            Forzar sobrescritura de TODAS las configs y scripts (pisa ediciones
+                         previas y limpia *.autobspwn-new; sigue haciendo backup antes y nunca
+                         toca ~/targets, ~/vpn, targets.tsv, target-commands.conf ni state)
   --version              Mostrar versión
 
 Ejemplos:
@@ -96,6 +104,8 @@ Ejemplos:
   ./Install.sh -y --tools basic --skip-upgrade
   ./Install.sh --tools custom:web,password,wireless
   ./Install.sh --update                        # actualizar sólo los dotfiles (o: autobspwn-update)
+  ./Install.sh --update --force                # forzar sobreescritura limpia de todas las configs
+  ./Install.sh --force -y --skip-upgrade       # reinstalación completa pisando todas las configs
   autobspwn-update --rollback                  # volver al backup del último update
   autobspwn-doctor                             # revisar dependencias y configs
   autobspwn-monitor [--status]                 # reparar pantallas (VMware) / ver estado
@@ -126,6 +136,7 @@ parse_args() {
       --skip-fonts) SKIP_FONTS=1; shift ;;
       --disable-backports) DISABLE_BACKPORTS=1; shift ;;
       --update) UPDATE_ONLY=1; shift ;;
+      -f|--force) FORCE=1; shift ;;
       *) err "Opción desconocida: $1"; usage; exit 1 ;;
     esac
   done
@@ -511,8 +522,8 @@ backup_existing() {
       cp -aH "$HOME/$f" "$BACKUP_DIR/$f"
     fi
   done
-  for f in $AB_BIN_SCRIPTS nmap ffuf; do
-    if [ -f "$HOME/.local/bin/$f" ]; then
+  for f in autobspwn $AB_BIN_SCRIPTS nmap ffuf; do
+    if [ -e "$HOME/.local/bin/$f" ] || [ -L "$HOME/.local/bin/$f" ]; then
       mkdir -p "$BACKUP_DIR/local-bin"
       cp -a "$HOME/.local/bin/$f" "$BACKUP_DIR/local-bin/" || true
     fi
@@ -524,8 +535,16 @@ backup_existing() {
 # Keep the newest AUTOBSPWN_KEEP_BACKUPS backups (default 10; 0 = keep all). Each one is a full
 # copy of ~/.config/bspwm & co. (several MB) and every --update / autobspwn-update makes one.
 prune_backups() {
-  local keep=${AUTOBSPWN_KEEP_BACKUPS:-10} old=() b
+  local keep=${AUTOBSPWN_KEEP_BACKUPS:-10} old=() b removed
   [[ $keep =~ ^[0-9]+$ ]] && [ "$keep" -gt 0 ] || return 0
+  local ab_bin="${AUTOBSPWN_BIN:-$HOME/.local/bin/autobspwn}"
+  if [ -x "$ab_bin" ]; then
+    removed=$("$ab_bin" deploy --prune-backups "$keep" "$BACKUP_DIR" 2>/dev/null || true)
+    if [[ $removed =~ ^[0-9]+$ ]] && [ "$removed" -gt 0 ]; then
+      info "Backups antiguos borrados: $removed (se guardan los $keep más recientes)"
+    fi
+    return 0
+  fi
   mapfile -t old < <(find "$HOME/.config" -maxdepth 1 -mindepth 1 -type d -name 'autobspwn-backup-*' -printf '%f\n' 2>/dev/null \
                        | sort -r | tail -n +"$((keep + 1))")
   for b in "${old[@]}"; do
@@ -921,7 +940,8 @@ ensure_path_file() {
 # file is kept and the new version is written next to it as <file>.autobspwn-new.
 # Files theme-sync regenerates are always replaced (the theme is re-applied right after), and
 # the theme-sync block inside dunstrc is ignored when comparing.
-AB_BIN_SCRIPTS="setFocus clearFocus targetFav polybar-theme extractHosts theme-sync autobspwn-notifyd scope-check tscan loot autobspwn-update autobspwn-doctor note autobspwn-monitor"
+AB_MULTICALL_CMDS="setFocus clearFocus targetFav polybar-theme extractHosts theme-sync scope-check tscan loot autobspwn-update autobspwn-doctor note"
+AB_BIN_SCRIPTS="$AB_MULTICALL_CMDS autobspwn-notifyd autobspwn-monitor"
 AB_MANIFEST="$HOME/.config/autobspwn/manifest.tsv"
 AB_THEME_OWNED=" .config/rofi/dpi.rasi .config/polybar/colors.ini .config/kitty/theme.conf .config/rofi/colors.rasi .config/eww/colors.scss "
 declare -gA AB_MAN_OLD=() AB_MAN_NEW=()
@@ -975,8 +995,8 @@ deploy_file() {
       return 0
     fi
     old=${AB_MAN_OLD[$rel]:-}
-    # edited by you since the last install (and not a theme-sync file) → keep it
-    if [ -n "$old" ] && [ "$cur" != "$old" ] && [[ $AB_THEME_OWNED != *" $rel "* ]]; then
+    # edited by you since the last install (and not a theme-sync file) → keep it (unless --force)
+    if [ "$FORCE" -eq 0 ] && [ -n "$old" ] && [ "$cur" != "$old" ] && [[ $AB_THEME_OWNED != *" $rel "* ]]; then
       cp -f "$src" "$dst.autobspwn-new" 2>/dev/null || true
       KEPT_FILES+=("$rel")
       AB_MAN_NEW[$rel]=$old
@@ -1002,21 +1022,75 @@ deploy_tree() {
   done < <(find "$src" -type f -print0)
 }
 
+# Find or build the Rust multicall binary `autobspwn` and install it into ~/.local/bin/autobspwn
+resolve_autobspwn_src() {
+  local c bundled sum want
+  for c in "${AUTOBSPWN_BIN:-}" "$SCRIPT_DIR/target/release/autobspwn" \
+           "$SCRIPT_DIR/target/debug/autobspwn"; do
+    [ -n "$c" ] && [ -x "$c" ] && "$c" --version >/dev/null 2>&1 && { printf '%s\n' "$c"; return 0; }
+  done
+  bundled="$SCRIPT_DIR/bin/autobspwn-$(uname -m)"
+  sum="${bundled}.sha256"
+  if [ -f "$bundled" ]; then
+    if [ -f "$sum" ]; then
+      want=$(awk '{print $1; exit}' "$sum")
+      if [ "$(sha256sum "$bundled" | awk '{print $1}')" != "$want" ]; then
+        warn "autobspwn: checksum del binario incluido no coincide; intentando compilar con cargo"
+        bundled=""
+      fi
+    fi
+    if [ -n "$bundled" ]; then
+      chmod +x "$bundled" 2>/dev/null || true
+      if [ -x "$bundled" ] && "$bundled" --version >/dev/null 2>&1; then
+        printf '%s\n' "$bundled"
+        return 0
+      fi
+    fi
+  fi
+  if [ -f "$SCRIPT_DIR/Cargo.toml" ] && command -v cargo >/dev/null 2>&1; then
+    info "Compilando binario multicall autobspwn (Rust)..."
+    if ( cd "$SCRIPT_DIR" && cargo build --release --locked ) >>"$LOG_FILE" 2>&1 \
+       && [ -x "$SCRIPT_DIR/target/release/autobspwn" ]; then
+      printf '%s\n' "$SCRIPT_DIR/target/release/autobspwn"
+      return 0
+    fi
+    warn "No se pudo compilar autobspwn con cargo (ver log); usando scripts shim"
+  fi
+  if [ -x "$HOME/.local/bin/autobspwn" ] && "$HOME/.local/bin/autobspwn" --version >/dev/null 2>&1; then
+    printf '%s\n' "$HOME/.local/bin/autobspwn"
+    return 0
+  fi
+  warn "No se encontró el binario autobspwn para $(uname -m) ni cargo instalado"
+  return 1
+}
+
+is_autobspwn_wrapper() {
+  local p=$1 t
+  if [ -L "$p" ]; then
+    t=$(readlink "$p" 2>/dev/null || true)
+    [ "${t##*/}" = autobspwn ] && return 0
+  fi
+  grep -q 'AUTOBSPWN-SCOPE-WRAPPER' "$p" 2>/dev/null
+}
+
 # nmap / ffuf scope guards in ~/.local/bin (opt out: touch ~/.config/autobspwn/no-scope-wrappers)
 install_scope_wrappers() {
-  local w dst src="$SCRIPT_DIR/scripts/autobspwn-scope-wrapper"
-  [ -f "$src" ] || return 0
+  local use_multicall=${1:-0} w dst src="$SCRIPT_DIR/scripts/autobspwn-scope-wrapper"
   for w in nmap ffuf; do
     dst="$HOME/.local/bin/$w"
     if [ -f "$HOME/.config/autobspwn/no-scope-wrappers" ]; then
-      if grep -q 'AUTOBSPWN-SCOPE-WRAPPER' "$dst" 2>/dev/null; then rm -f "$dst"; fi
+      if is_autobspwn_wrapper "$dst"; then rm -f "$dst"; fi
       continue
     fi
-    if [ -e "$dst" ] && ! grep -q 'AUTOBSPWN-SCOPE-WRAPPER' "$dst" 2>/dev/null; then
+    if { [ -e "$dst" ] || [ -L "$dst" ]; } && ! is_autobspwn_wrapper "$dst"; then
       warn "$HOME/.local/bin/$w ya existe y no es de AutoBSPWN: sin guardia de scope para $w"
       continue
     fi
-    deploy_file "$src" "$dst" 0755
+    if [ "$use_multicall" = 1 ]; then
+      ln -sfn autobspwn "$dst"
+    elif [ -f "$src" ]; then
+      deploy_file "$src" "$dst" 0755
+    fi
   done
   return 0
 }
@@ -1024,28 +1098,73 @@ install_scope_wrappers() {
 deploy_configs() {
   info "Desplegando configs..."
   mkdir -p "$HOME/.config" "$HOME/.local/bin" "$HOME/.config/bspwm/walls" "$HOME/Pictures"
-  manifest_load
 
-  local d
-  for d in bspwm sxhkd polybar picom kitty rofi dunst eww; do
-    [ -d "$SCRIPT_DIR/config/$d" ] || continue
-    mkdir -p "$HOME/.config/$d"
-    deploy_tree "$SCRIPT_DIR/config/$d" "$HOME/.config/$d"
+  local ab_src="" use_rust=0
+  if ab_src=$(resolve_autobspwn_src); then
+    if [ "$ab_src" != "$HOME/.local/bin/autobspwn" ]; then
+      install -m 0755 "$ab_src" "$HOME/.local/bin/autobspwn"
+    fi
+    use_rust=1
+  fi
+
+  local d s
+  # Clean up any legacy autobspwn symlink on scripts that run natively in Bash (e.g. autobspwn-monitor)
+  for s in autobspwn-notifyd autobspwn-monitor; do
+    if [ -L "$HOME/.local/bin/$s" ] && [ "$(readlink "$HOME/.local/bin/$s" 2>/dev/null || true)" = autobspwn ]; then
+      rm -f "$HOME/.local/bin/$s"
+    fi
   done
+  if [ "$use_rust" = 1 ]; then
+    # Fast Rust manifest + deploy engine (zero per-file awk|sha256sum forks)
+    local -a dargs=()
+    [ "$FORCE" -eq 1 ] && dargs+=(--force)
+    for d in bspwm sxhkd polybar picom kitty rofi dunst eww; do
+      [ -d "$SCRIPT_DIR/config/$d" ] || continue
+      mkdir -p "$HOME/.config/$d"
+      dargs+=(--tree "$SCRIPT_DIR/config/$d" "$HOME/.config/$d")
+    done
+    dargs+=(--file "$SCRIPT_DIR/home/.zshrc" "$HOME/.zshrc")
+    dargs+=(--file "$SCRIPT_DIR/home/.p10k.zsh" "$HOME/.p10k.zsh")
+    for s in autobspwn-notifyd autobspwn-monitor; do
+      [ -f "$SCRIPT_DIR/scripts/$s" ] && \
+        dargs+=(--file "$SCRIPT_DIR/scripts/$s" "$HOME/.local/bin/$s" 0755)
+    done
+    [ -f "$SCRIPT_DIR/config/autobspwn/scratch.tmux.conf" ] && \
+      dargs+=(--file "$SCRIPT_DIR/config/autobspwn/scratch.tmux.conf" "$HOME/.config/autobspwn/scratch.tmux.conf")
+    KEPT_FILES=()
+    local tag msg
+    while IFS=$'\t' read -r tag msg; do
+      case "$tag" in
+        WARN) warn "$msg" ;;
+        KEPT) KEPT_FILES+=("$msg") ;;
+      esac
+    done < <("$HOME/.local/bin/autobspwn" deploy "${dargs[@]}")
+    # Direct multicall symlinks in ~/.local/bin/<cmd> → autobspwn (zero bash wrapper overhead)
+    for s in $AB_MULTICALL_CMDS; do
+      ln -sfn autobspwn "$HOME/.local/bin/$s"
+    done
+    install_scope_wrappers 1
+  else
+    [ "$FORCE" -eq 1 ] && rm -f "$AB_MANIFEST"
+    manifest_load
+    for d in bspwm sxhkd polybar picom kitty rofi dunst eww; do
+      [ -d "$SCRIPT_DIR/config/$d" ] || continue
+      mkdir -p "$HOME/.config/$d"
+      deploy_tree "$SCRIPT_DIR/config/$d" "$HOME/.config/$d"
+    done
+    deploy_file "$SCRIPT_DIR/home/.zshrc" "$HOME/.zshrc"
+    deploy_file "$SCRIPT_DIR/home/.p10k.zsh" "$HOME/.p10k.zsh"
+    for s in $AB_BIN_SCRIPTS; do
+      [ -f "$SCRIPT_DIR/scripts/$s" ] && deploy_file "$SCRIPT_DIR/scripts/$s" "$HOME/.local/bin/$s" 0755
+    done
+    install_scope_wrappers 0
+    [ -f "$SCRIPT_DIR/config/autobspwn/scratch.tmux.conf" ] && \
+      deploy_file "$SCRIPT_DIR/config/autobspwn/scratch.tmux.conf" "$HOME/.config/autobspwn/scratch.tmux.conf"
+    manifest_save
+  fi
 
-  deploy_file "$SCRIPT_DIR/home/.zshrc" "$HOME/.zshrc"
-  deploy_file "$SCRIPT_DIR/home/.p10k.zsh" "$HOME/.p10k.zsh"
-
-  local s
-  for s in $AB_BIN_SCRIPTS; do
-    [ -f "$SCRIPT_DIR/scripts/$s" ] && deploy_file "$SCRIPT_DIR/scripts/$s" "$HOME/.local/bin/$s" 0755
-  done
-  install_scope_wrappers
   # autobspwn-update finds the clone through this file
   mkdir -p "$HOME/.config/autobspwn"
-  # Super+u scratchpad: its own tmux config (tabs, Alt keys, max 4); your edits are kept
-  [ -f "$SCRIPT_DIR/config/autobspwn/scratch.tmux.conf" ] && \
-    deploy_file "$SCRIPT_DIR/config/autobspwn/scratch.tmux.conf" "$HOME/.config/autobspwn/scratch.tmux.conf"
   printf '%s\n' "$SCRIPT_DIR" >"$HOME/.config/autobspwn/repo"
   printf '%s\n' "$VERSION" >"$HOME/.config/autobspwn/version"
 
@@ -1066,7 +1185,7 @@ deploy_configs() {
   done
   # Pentest workspace: ~/vpn (*.ovpn / WireGuard *.conf) and ~/targets/<ip>/ (Target HUD)
   mkdir -p "$HOME/vpn" "$HOME/targets"
-  chmod 700 "$HOME/vpn" 2>/dev/null || true
+  chmod 700 "$HOME/vpn" "$HOME/targets" 2>/dev/null || true
   # Cheat sheet (also generated live by Super+F1 from sxhkdrc)
   if [ -f "$SCRIPT_DIR/ATAJOS.md" ]; then
     cp -f "$SCRIPT_DIR/ATAJOS.md" "$HOME/.config/bspwm/ATAJOS.md"
@@ -1089,7 +1208,6 @@ deploy_configs() {
   ensure_path_file "$HOME/.xprofile"
   ensure_path_file "$HOME/.zprofile"
 
-  manifest_save
   if [ ${#KEPT_FILES[@]} -gt 0 ]; then
     local k
     for k in "${KEPT_FILES[@]}"; do
