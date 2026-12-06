@@ -4,3 +4,4 @@
 fonts/*.zip
 fonts/*.ttf
 fonts/*.otf
+/target/

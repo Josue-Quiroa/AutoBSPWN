@@ -41,6 +41,12 @@ upd() { AUTOBSPWN_NO_RELOAD=1 DISPLAY='' bash "$REPO/Install.sh" --update; }
   [ "$(tail -n1 "$HOME/.config/bspwm/target-commands.conf")" = 'Ping | ping -c1 {ip}' ]
   # a file you did not touch is still updated silently
   [[ "$output" != *"bspwmrc"* ]]
+  # --force overwrites edited files and removes .autobspwn-new (backup is still made)
+  run env AUTOBSPWN_NO_RELOAD=1 DISPLAY='' bash "$REPO/Install.sh" --update --force
+  [ "$status" -eq 0 ]
+  [ "$(tail -n1 "$HOME/.config/sxhkd/sxhkdrc")" != '# mío' ]
+  [ ! -f "$HOME/.config/sxhkd/sxhkdrc.autobspwn-new" ]
+  [ "$(tail -n1 "$HOME/.config/bspwm/target-commands.conf")" = 'Ping | ping -c1 {ip}' ]
 }
 
 @test "--update keeps the user's theme" {

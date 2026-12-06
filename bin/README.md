@@ -2,8 +2,25 @@
 
 | File | What | Why |
 |------|------|-----|
+| `autobspwn-x86_64` | AutoBSPWN multicall binary (Rust, **v3.5.0**, MIT), static-pie `musl`, stripped (~913 KB) | Runs out of the box on Parrot 6, Parrot 7 and Kali without requiring Rust/Cargo installed |
+| `autobspwn-x86_64.sha256` | SHA-256 of `autobspwn-x86_64` | `Install.sh` verifies the checksum before installing it into `~/.local/bin/autobspwn` |
 | `eww-x86_64` | [eww](https://github.com/elkowar/eww) **v0.6.0** (MIT, © ElKowar), X11-only build, stripped | eww is not packaged by Debian, Kali or Parrot and upstream publishes no binaries |
-| `eww-x86_64.sha256` | SHA-256 of the binary | `Install.sh` refuses to install it if it does not match |
+| `eww-x86_64.sha256` | SHA-256 of `eww-x86_64` | `Install.sh` refuses to install it if it does not match |
+
+## Building `autobspwn-x86_64`
+
+Statically linked against `musl` (zero `glibc` version requirement, no OpenSSL/C libraries):
+
+```bash
+rustup target add x86_64-unknown-linux-musl
+cargo build --release --locked --target x86_64-unknown-linux-musl
+install -m 0755 target/x86_64-unknown-linux-musl/release/autobspwn bin/autobspwn-x86_64
+(cd bin && sha256sum autobspwn-x86_64 > autobspwn-x86_64.sha256)
+```
+
+On other architectures (e.g. `aarch64`), `Install.sh` compiles `autobspwn` from `src/` automatically when `cargo` is available.
+
+## Building `eww-x86_64`
 
 The binary prints `eww 0.5.0` with `--version`: that is the crate version upstream left in the
 `v0.6.0` tag, not a different release.

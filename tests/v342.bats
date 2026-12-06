@@ -312,8 +312,7 @@ BS
 @test "watch signature changes with geometry only (same names, new resolution / position)" {
   printf '#!/bin/sh\ncat "%s/xr.out"\n' "$STUBS" >"$STUBS/xrandr"; chmod +x "$STUBS/xrandr"
   printf 'Screen 0: minimum 1 x 1, current 3840 x 1080, maximum 8192 x 8192\nVirtual-1 connected primary 1920x1080+0+0 0mm x 0mm\nVirtual-2 connected 1920x1080+1920+0 0mm x 0mm\n' >"$STUBS/xr.out"
-  . "$AB_LIB"
-  sig() { bash -c '. "$1"; eval "$(sed -n "/^outputs()/,/^}/p;/^xr_active()/,/^}/p;/^bspwm_rects()/,/^}/p;/^signature()/,/^}/p" "$2")"; signature' _ "$AB_LIB" "$M"; }
+  sig() { "$M" --signature; }
   a=$(sig)
   sed -i 's/1920x1080+1920+0/2560x1440+1920+0/' "$STUBS/xr.out"
   b=$(sig)

@@ -1,0 +1,21 @@
+[package]
+name = "autobspwn"
+version = "3.5.0"
+edition = "2021"
+description = "AutoBSPWN multicall systems binary for bspwm/X11 pentest desktops (VMware/VirtualBox-first)"
+license = "MIT"
+
+[[bin]]
+name = "autobspwn"
+path = "src/main.rs"
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+libc = "0.2"
+sha2 = "0.10"
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = true

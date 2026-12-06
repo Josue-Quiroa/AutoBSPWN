@@ -3,6 +3,11 @@
 # log (notify-send, xclip, rofi, setsid, kitty), and lib.sh from the repo (not ~/.config).
 REPO="$(cd "$(dirname "${BATS_TEST_FILENAME}")/.." && pwd)"
 export REPO
+if [ -z "${AUTOBSPWN_BIN:-}" ]; then
+  for _cand in "$REPO/target/release/autobspwn" "$REPO/target/debug/autobspwn" "$REPO/bin/autobspwn-$(uname -m)"; do
+    if [ -x "$_cand" ]; then export AUTOBSPWN_BIN="$_cand"; break; fi
+  done
+fi
 
 ab_setup() {
   export HOME="$BATS_TEST_TMPDIR/home"
