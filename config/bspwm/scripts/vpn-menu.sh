@@ -13,9 +13,9 @@
 STATUS="$HOME/.config/polybar/scripts/vpn_status.sh"
 LAST="$AB_CACHE/vpn_last"          # type<TAB>id of the last profile used
 ACTIVE="$AB_CACHE/vpn_active"      # type<TAB>id of the profile started by this menu
-PIDF="/tmp/autobspwn-openvpn-$(id -u).pid"
-LOGF="/tmp/autobspwn-openvpn-$(id -u).log"
-mkdir -p "$AB_VPN_DIR" 2>/dev/null || true
+PIDF="$AB_CACHE/openvpn.pid"
+LOGF="$AB_CACHE/openvpn.log"
+mkdir -p "$AB_VPN_DIR" "$AB_CACHE" 2>/dev/null || true
 
 # Everything that needs root runs in ONE privileged call (one password prompt).
 # shellcheck disable=SC2016
@@ -105,10 +105,13 @@ plan_down_files() {
 
 down_nm() {
   ab_has nmcli || return 0
-  local n
-  while IFS= read -r n; do
+  local line t n
+  while IFS= read -r line; do
+    t=${line##*:}
+    case "$t" in vpn|wireguard) ;; *) continue ;; esac
+    n=${line%:*}; n=${n//\\:/:}
     [ -n "$n" ] && nmcli c down id "$n" >/dev/null 2>&1
-  done < <(nmcli -t -f NAME,TYPE c show --active 2>/dev/null | awk -F: '$2=="vpn" || $2=="wireguard"{print $1}')
+  done < <(nmcli -t -f NAME,TYPE c show --active 2>/dev/null)
 }
 
 run_root_plan() {
@@ -120,7 +123,7 @@ run_root_plan() {
 watch_up() {
   local before=$1 label=$2
   (
-    for _ in $(seq 1 40); do
+    for ((i = 0; i < 40; i++)); do
       sleep 1
       now=$(vpn_ifaces)
       if [ -n "$now" ] && [ "$now" != "$before" ]; then
@@ -229,7 +232,7 @@ if [ -s "$LOGF" ]; then
 fi
 lines+=("󰉋  Abrir carpeta ~/vpn"); ACTIONS+=(folder)
 
-idx=$(printf '%s\n' "${lines[@]}" | ab_menu "VPN" -format i -mesg "$mesg") || exit 0
+idx=$(printf '%s\n' "${lines[@]}" | ab_menu "VPN" -format i -mesg "$(ab_markup_escape "$mesg")") || exit 0
 [[ "$idx" =~ ^[0-9]+$ ]] || exit 0
 np=${#LABELS[@]}
 if [ "$idx" -lt "$np" ]; then

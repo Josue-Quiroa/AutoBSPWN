@@ -72,7 +72,7 @@ scope_ok() {
   [ "$rc" -eq 1 ] || return 0
   ab_notify_crit "$what: $ip está FUERA DE SCOPE ($AB_SCOPE_REASON)" "Fuera de scope"
   ans=$(printf '%s\n' "󰅖  Cancelar" "󰀦  Lanzar igualmente (--force)" \
-    | ab_menu "Fuera de scope" -mesg "$ip: $AB_SCOPE_REASON · ${AB_SCOPE_SRC/#$HOME/\~}") || return 1
+    | ab_menu "Fuera de scope" -mesg "$(ab_markup_escape "$ip: $AB_SCOPE_REASON · ${AB_SCOPE_SRC/#$HOME/\~}")") || return 1
   case "$ans" in
     *"Lanzar igualmente"*) FORCED=1; ab_timeline "$ip" scope-force "$what"; return 0 ;;
   esac
@@ -150,8 +150,8 @@ load_commands() {
     [[ $line =~ ^[[:space:]]*(#|$) ]] && continue
     [[ $line == *"|"* ]] || continue
     label=${line%%|*}; cmd=${line#*|}
-    label=$(printf '%s' "$label" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
-    cmd=$(printf '%s' "$cmd" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+    label="${label#"${label%%[![:space:]]*}"}"; label="${label%"${label##*[![:space:]]}"}"
+    cmd="${cmd#"${cmd%%[![:space:]]*}"}"; cmd="${cmd%"${cmd##*[![:space:]]}"}"
     [ -n "$label" ] && [ -n "$cmd" ] || continue
     CMD_LABELS+=("$label"); CMD_LINES+=("$cmd")
   done <"$CMDS"
@@ -288,7 +288,7 @@ case $scope_rc in
   0) mesg="$mesg   ·  scope ✓" ;;
   1) mesg="$mesg   ·  ⚠ FUERA DE SCOPE ($AB_SCOPE_REASON)" ;;
 esac
-pick=$(printf '%s\n' "${opts[@]}" | ab_menu "Target" -mesg "$mesg") || exit 0
+pick=$(printf '%s\n' "${opts[@]}" | ab_menu "Target" -mesg "$(ab_markup_escape "$mesg")") || exit 0
 
 # Timeline: the action label only (never command lines: they may carry passwords)
 ab_timeline "$ip" hud "${pick#*  }"

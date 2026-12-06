@@ -157,7 +157,7 @@ apply_desktops() {
   # v3.4.7: de izquierda a derecha por geometría real, no por orden de nombre de bspwm
   mapfile -t mons < <(bspwm_rects |
     awk -F'\t' 'NF { split($2, a, /[x+]/); print (a[3] + 0) "\t" $1 }' |
-    sort -n -k1,1 | cut -f2 | grep -v '^$')
+    sort -sn -k1,1 | cut -f2 | grep -v '^$')
   [ ${#mons[@]} -gt 0 ] || mapfile -t mons < <(bspc query -M --names 2>/dev/null)
   if [ ${#mons[@]} -eq 0 ]; then
     bspc monitor -d I II III IV V VI VII VIII IX X 2>/dev/null || true
@@ -219,13 +219,13 @@ bspwm_rects() {
 #   geo     resize / move    add     new monitor    rm    ghost
 # Nothing when xrandr reports no active output (can't tell) — never removes every monitor.
 geometry_plan() {
-  awk -F'\t' '
+  awk -F'\t' -v allow="${ALLOW_EMPTY_BW:-0}" '
     # mirrored outputs (same geometry) are one monitor for bspwm (merge_overlapping_monitors)
     FNR == NR { if ($1 != "" && $2 != "-" && !($2 in seen)) { seen[$2] = 1; xr[$1] = $2; xo[++nx] = $1 }; next }
     $1 != "" { bw[$1] = $2; bo[++nb] = $1 }
     END {
-      if (nx == 0) exit
-      # v3.4.7: nb == 0 ya no aborta; un bspwm sin monitores necesita los "add"
+      if (nx == 0 || (allow == 0 && nb == 0)) exit
+      # v3.4.7: con allow=1 (sync_bspwm vivo) un bspwm sin monitores recibe los "add"
       for (i = 1; i <= nx; i++) { n = xo[i]
         if (!(n in bw)) print "add " n " " xr[n]
         else if (bw[n] != xr[n]) print "geo " n " " xr[n] }
@@ -236,9 +236,10 @@ geometry_plan() {
 # sync_bspwm: apply geometry_plan with bspc. Ghosts give their desktops to a monitor that stays.
 sync_bspwm() {
   ab_has bspc || return 0
-  local xf bf act name geo keep d changed=1
+  local xf bf act name geo keep d changed=1 ALLOW_EMPTY_BW=0
   xf=$(mktemp) && bf=$(mktemp) || return 0
   xr_active >"$xf"; bspwm_rects >"$bf"
+  bspc query -M >/dev/null 2>&1 && ALLOW_EMPTY_BW=1
   keep=$(cut -f1 "$xf" | grep -Fxf - <(cut -f1 "$bf") | head -n1)
   while read -r act name geo; do
     case "$act" in
@@ -253,7 +254,7 @@ sync_bspwm() {
       *) continue ;;
     esac
     changed=0
-  done < <(geometry_plan "$xf" "$bf")
+  done < <(ALLOW_EMPTY_BW="$ALLOW_EMPTY_BW" geometry_plan "$xf" "$bf")
   rm -f "$xf" "$bf"
   return "$changed"
 }
@@ -314,6 +315,7 @@ modes_table() {
 in_vm() {
   case "$(guest_agent)" in vmware*|VBox*|virtualbox*) return 0 ;; esac
   case "$(virt)" in vmware|oracle) return 0 ;; esac
+  [ "${AUTOBSPWN_VIRT:-}" = none ] && return 1
   # Virtual-1/Virtual-2 es el driver de VMware/VBox: kick aunque no se detecte el agente
   ab_has xrandr && xrandr --query 2>/dev/null |
     grep -qE '^(Virtual-?[0-9]+|vboxvideo) (connected|disconnected)' && return 0
@@ -452,7 +454,9 @@ apply() {
   exec 8>"$AB_CACHE/monitors-apply.lock"
   if ab_has flock && ! flock -w "${AB_MON_LOCK_WAIT:-20}" 8; then
     echo "[i] monitors.sh: otro ajuste en curso, me salto este" >&2
-    exec 8>&-; return 1
+    exec 8>&-
+    [ "$kick" = force ] && return 1
+    return 0
   fi
   if [ "$kick" = force ]; then maybe_kick force || rc=1
   elif [ "$kick" = auto ]; then maybe_kick || true; fi
@@ -558,8 +562,9 @@ case "${1:---apply}" in
   --dpi)      dpi_for "${2:-}" ;;
   --desktops) apply_desktops ;;
   --list)     outputs ;;
-  --status)   status ;;
-  --plan)     geometry_plan "${2:?xrandr file}" "${3:?bspwm file}" ;;
+  --status)    status ;;
+  --signature) signature ;;
+  --plan)      geometry_plan "${2:?xrandr file}" "${3:?bspwm file}" ;;
   -h|--help)  sed -n '2,29p' "$0" | sed 's/^# \{0,1\}//' ;;
   *) echo "uso: monitors.sh [--apply [--no-bar] [--no-kick]|--fix|--layout|--watch|--dpi [salida]|--desktops|--list|--status]" >&2; exit 2 ;;
 esac
