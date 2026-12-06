@@ -18,9 +18,10 @@ backend() {
   fi
 }
 
-running() { pgrep -u "$(id -u)" -x "$1" >/dev/null 2>&1; }
+running() { pgrep -u "$UID" -x "$1" >/dev/null 2>&1; }
 
 start_daemon() {
+  local i
   case "$(backend)" in
     greenclip)
       running greenclip || { greenclip daemon >/dev/null 2>&1 & }
@@ -29,7 +30,7 @@ start_daemon() {
       if ! running copyq; then
         copyq --start-server >/dev/null 2>&1 &
         # wait (max 3s) for the server so the first menu call does not race it
-        for _ in $(seq 1 30); do copyq size >/dev/null 2>&1 && break; sleep 0.1; done
+        for ((i = 0; i < 30; i++)); do copyq size >/dev/null 2>&1 && break; sleep 0.1; done
       fi
       ;;
     clipmenu)

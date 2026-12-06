@@ -20,7 +20,16 @@ case "$act" in
   *) exit 2 ;;
 esac
 f="${AUTOBSPWN_STATE:-$HOME/.config/autobspwn/state}"
-sget() { [ -r "$f" ] && awk -v k="$1" 'index($0, k "=") == 1 { v = substr($0, length(k) + 2) } END { print v }' "$f"; }
+sget() {
+  local k=$1 line val=''
+  [ -r "$f" ] || return 0
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      "${k}="*) val=${line#"${k}="} ;;
+    esac
+  done <"$f"
+  printf '%s' "$val"
+}
 mode='split'
 [ "$(sget desktops)" = each ] && mode=each
 

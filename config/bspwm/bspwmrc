@@ -7,7 +7,7 @@ export _JAVA_AWT_WM_NONREPARENTING=1
 start_once() {
   local bin=$1
   command -v "$bin" >/dev/null 2>&1 || return 0
-  pgrep -u "$(id -u)" -x "$bin" >/dev/null 2>&1 && return 0
+  pgrep -u "$UID" -x "$bin" >/dev/null 2>&1 && return 0
   shift
   "$@" &
 }
@@ -18,17 +18,17 @@ start_once() {
 # (~/.local/share/dbus-1/services/org.freedesktop.Notifications.service routes
 #  activation to dunst only while bspwm runs; MATE keeps its own daemon.)
 for rival in mate-notification-daemon xfce4-notifyd notify-osd notification-daemon; do
-  if pgrep -u "$(id -u)" -f "/$rival( |$)" >/dev/null 2>&1 || pgrep -u "$(id -u)" -x "$rival" >/dev/null 2>&1; then
+  if pgrep -u "$UID" -f "/$rival( |$)" >/dev/null 2>&1 || pgrep -u "$UID" -x "$rival" >/dev/null 2>&1; then
     [ "$rival" = xfce4-notifyd ] && systemctl --user stop xfce4-notifyd 2>/dev/null
-    pkill -u "$(id -u)" -f "/$rival( |$)" 2>/dev/null || true
-    pkill -u "$(id -u)" -x "$rival" 2>/dev/null || true
+    pkill -u "$UID" -f "/$rival( |$)" 2>/dev/null || true
+    pkill -u "$UID" -x "$rival" 2>/dev/null || true
   fi
 done
-if ! pgrep -u "$(id -u)" -x dunst >/dev/null 2>&1 && command -v dunst >/dev/null 2>&1; then
+if ! pgrep -u "$UID" -x dunst >/dev/null 2>&1 && command -v dunst >/dev/null 2>&1; then
   dunst -config "$HOME/.config/dunst/dunstrc" &
 fi
 
-pgrep -u "$(id -u)" -x sxhkd >/dev/null 2>&1 || sxhkd &
+pgrep -u "$UID" -x sxhkd >/dev/null 2>&1 || sxhkd &
 
 # Cursor (avoids the default X "X" pointer)
 command -v xsetroot >/dev/null 2>&1 && xsetroot -cursor_name left_ptr
@@ -87,13 +87,17 @@ if [ -x "$HOME/.config/bspwm/scripts/float-mode.sh" ]; then
   "$HOME/.config/bspwm/scripts/float-mode.sh" --prune
 fi
 
-# Theme colors: amethyst defaults, then the active theme-sync theme (Super+Shift+t)
+# Theme colors: amethyst defaults, then the active theme-sync theme (no shell sourcing of .theme)
 BORDER_NORMAL="#2a2a36"; BORDER_ACTIVE="#5e35b1"; BORDER_FOCUSED="#7e57c2"; PRESEL="#9575cd"
-_theme=$(tr -d '[:space:]' 2>/dev/null <"$HOME/.config/polybar/.current-theme" || true)
-[ -n "$_theme" ] || _theme=amethyst
-if [ -n "$_theme" ] && [ -f "$HOME/.config/bspwm/themes/$_theme.theme" ]; then
-  # shellcheck source=/dev/null
-  . "$HOME/.config/bspwm/themes/$_theme.theme"
+if command -v autobspwn >/dev/null 2>&1; then
+  while IFS='=' read -r _k _v; do
+    case "$_k" in
+      BORDER_NORMAL)  BORDER_NORMAL=$_v ;;
+      BORDER_ACTIVE)  BORDER_ACTIVE=$_v ;;
+      BORDER_FOCUSED) BORDER_FOCUSED=$_v ;;
+      PRESEL)         PRESEL=$_v ;;
+    esac
+  done < <(autobspwn theme-sync --colors 2>/dev/null)
 fi
 bspc config normal_border_color   "$BORDER_NORMAL"
 bspc config active_border_color   "$BORDER_ACTIVE"
@@ -139,11 +143,11 @@ fi
 #   Each candidate is tried in order (glx failing → VM profile → plain xrender).
 start_picom() {
   command -v picom >/dev/null 2>&1 || return 0
-  pgrep -u "$(id -u)" -x picom >/dev/null 2>&1 && return 0
+  pgrep -u "$UID" -x picom >/dev/null 2>&1 && return 0
   # Another compositor already running (xfwm4/marco/compiz/kwin/compton): don't fight it
   local c
   for c in xfwm4 marco compiz kwin_x11 mutter compton; do
-    pgrep -u "$(id -u)" -x "$c" >/dev/null 2>&1 && return 0
+    pgrep -u "$UID" -x "$c" >/dev/null 2>&1 && return 0
   done
   local sel="$HOME/.config/bspwm/scripts/picom-profile.sh" conf
   local -a confs=()
@@ -162,7 +166,7 @@ start_picom
 # Polkit agent (GUI password for pkexec / VPN menu / GParted…). Exactly one.
 # mate-polkit is what Install.sh installs (it has no XDG autostart, so MATE/KDE sessions
 # are unaffected); the others are accepted if already present.
-if ! pgrep -u "$(id -u)" -f 'polkit-[a-z]+-authentication-agent|lxpolkit|lxqt-policykit-agent' >/dev/null 2>&1; then
+if ! pgrep -u "$UID" -f 'polkit-[a-z]+-authentication-agent|lxpolkit|lxqt-policykit-agent' >/dev/null 2>&1; then
   for agent in \
     /usr/libexec/polkit-mate-authentication-agent-1 \
     /usr/lib/mate-polkit/polkit-mate-authentication-agent-1 \
@@ -194,7 +198,7 @@ start_once nm-applet nm-applet
 
 command -v vmware-user >/dev/null 2>&1 && start_once vmware-user vmware-user
 if command -v VBoxClient-all >/dev/null 2>&1; then
-  pgrep -u "$(id -u)" -f VBoxClient >/dev/null 2>&1 || VBoxClient-all &
+  pgrep -u "$UID" -f VBoxClient >/dev/null 2>&1 || VBoxClient-all &
 fi
 
 # Scratchpad terminal (hidden); Super+u toggles it

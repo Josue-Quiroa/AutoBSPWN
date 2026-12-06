@@ -16,11 +16,13 @@ title() {
 }
 
 restore() {
-  local wid=$1
+  local wid=$1 tmp
   bspc node "$wid" -g hidden=off 2>/dev/null || return 1
   bspc node "$wid" -d focused 2>/dev/null || true
   bspc node "$wid" -f 2>/dev/null || true
-  grep -v -x -- "$wid" "$STACK" >"$STACK.tmp" 2>/dev/null; mv -f "$STACK.tmp" "$STACK"
+  tmp=$(mktemp "$STACK.XXXXXX") || return 0
+  grep -v -x -- "$wid" "$STACK" >"$tmp" 2>/dev/null || true
+  mv -f "$tmp" "$STACK"
 }
 
 # keep only windows that still exist and are hidden

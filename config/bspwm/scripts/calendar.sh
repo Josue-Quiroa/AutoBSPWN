@@ -9,16 +9,17 @@ CLASS=autobspwn-cal
 W=300; H=260; BAR=${AUTOBSPWN_BAR_HEIGHT:-30}
 
 # Toggle: a second click closes it
-if pkill -u "$(id -u)" -f -- "--class=$CLASS" 2>/dev/null; then exit 0; fi
-if pkill -u "$(id -u)" -x gsimplecal 2>/dev/null; then exit 0; fi
+if pkill -u "$UID" -f -- "--class=$CLASS" 2>/dev/null; then exit 0; fi
+if pkill -u "$UID" -x gsimplecal 2>/dev/null; then exit 0; fi
 
-# Centered under the mouse (the clock), kept inside the screen
+# Centered under the mouse (the clock), kept inside the screen (no eval)
 x=960; sw=1920
 if ab_has xdotool; then
-  eval "$(xdotool getmouselocation --shell 2>/dev/null | grep -E '^(X|Y)=')" 2>/dev/null || true
-  x=${X:-960}
-  sw=$(xdotool getdisplaygeometry 2>/dev/null | awk '{print $1}')
-  sw=${sw:-1920}
+  while IFS='=' read -r _k _v; do
+    if [ "$_k" = X ] && [[ $_v =~ ^[0-9]+$ ]]; then x=$_v; break; fi
+  done < <(xdotool getmouselocation --shell 2>/dev/null)
+  read -r sw _ < <(xdotool getdisplaygeometry 2>/dev/null || true)
+  [[ $sw =~ ^[0-9]+$ ]] || sw=1920
 fi
 px=$(( x - W / 2 )); [ "$px" -lt 8 ] && px=8
 [ $(( px + W + 8 )) -gt "$sw" ] && px=$(( sw - W - 8 ))

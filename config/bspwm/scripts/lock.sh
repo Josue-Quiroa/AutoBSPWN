@@ -16,12 +16,16 @@
 #   tries xsecurelock. Only ONE locker is ever started: if i3lock exits we never chain
 #   into another locker (that is what made 3.1.0 look like it "rejected" the password).
 
-# Colors follow the active theme-sync theme (fallback: amethyst)
+# Colors follow the active theme-sync theme (declarative read; no shell sourcing)
 BG="#1b1b22"; FG="#ececf4"; ACCENT="#9575cd"
-_theme=$(tr -d '[:space:]' 2>/dev/null <"$HOME/.config/polybar/.current-theme" || true)
-if [ -n "$_theme" ] && [ -f "$HOME/.config/bspwm/themes/$_theme.theme" ]; then
-  # shellcheck source=/dev/null
-  . "$HOME/.config/bspwm/themes/$_theme.theme"
+if command -v autobspwn >/dev/null 2>&1; then
+  while IFS='=' read -r _k _v; do
+    case "$_k" in
+      BG)     BG=$_v ;;
+      FG)     FG=$_v ;;
+      ACCENT) ACCENT=$_v ;;
+    esac
+  done < <(autobspwn theme-sync --colors 2>/dev/null)
 fi
 hx() { printf '%s' "${1#\#}"; }
 
@@ -146,7 +150,7 @@ case "${1:-}" in
 esac
 
 # Already locked (double press / lock + suspend hook): do nothing
-if pgrep -u "$(id -u)" -x i3lock >/dev/null 2>&1 || pgrep -u "$(id -u)" -x xsecurelock >/dev/null 2>&1; then
+if pgrep -u "$UID" -x i3lock >/dev/null 2>&1 || pgrep -u "$UID" -x xsecurelock >/dev/null 2>&1; then
   exit 0
 fi
 
@@ -155,7 +159,7 @@ paused=0
 if command -v dunstctl >/dev/null 2>&1 && [ "$(dunstctl is-paused 2>/dev/null)" = false ]; then
   dunstctl set-paused true >/dev/null 2>&1 && paused=1
 fi
-# shellcheck disable=SC2329  # called by the EXIT trap
+# shellcheck disable=SC2317,SC2329  # called by the EXIT trap
 resume() { [ "$paused" = 1 ] && dunstctl set-paused false >/dev/null 2>&1; return 0; }
 trap resume EXIT
 

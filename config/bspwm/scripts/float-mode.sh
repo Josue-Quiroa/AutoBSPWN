@@ -14,7 +14,14 @@ NODES="$HOME/.config/bspwm/.float-mode.nodes"      # "<node> <desktop>" floated 
 ICON_FLOAT="󰖲"
 ICON_TILED="󰕴"
 
-in_state() { [ -f "$STATE" ] && grep -qxF "$1" "$STATE"; }
+in_state() {
+  local line
+  [ -r "$STATE" ] || return 1
+  while IFS= read -r line || [ -n "$line" ]; do
+    [ "$line" = "$1" ] && return 0
+  done <"$STATE"
+  return 1
+}
 
 # ---- external rule (must be fast and never fail) ----------------------------
 if [ $# -ge 4 ] && [[ "$1" =~ ^(0x[0-9a-fA-F]+|[0-9]+)$ ]]; then
@@ -24,7 +31,10 @@ if [ $# -ge 4 ] && [[ "$1" =~ ^(0x[0-9a-fA-F]+|[0-9]+)$ ]]; then
   # A rule already decided the state / unmanaged windows → leave them alone
   [[ " $cons " =~ \ state=[a-z_]+\  ]] && exit 0
   [[ " $cons " == *" manage=off "* ]] && exit 0
-  desk=$(printf '%s\n' " $cons " | sed -n 's/.* desktop=\([^ ]*\) .*/\1/p')
+  desk=''
+  if [[ " $cons " =~ \ desktop=([^[:space:]]+)\  ]]; then
+    desk=${BASH_REMATCH[1]}
+  fi
   if [ -n "$desk" ]; then
     did=$(bspc query -D -d "$desk" 2>/dev/null | head -n1)
   else

@@ -5,36 +5,35 @@
 # Without eww (not installed on this distro / old glibc) it shows a notification instead.
 export PATH="$HOME/.local/bin:$PATH"
 CFG="$HOME/.config/eww"
-STATE="${XDG_RUNTIME_DIR:-/tmp}/autobspwn-dashboard.$(id -u)"
+STATE="${XDG_RUNTIME_DIR:-/tmp}/autobspwn-dashboard.$UID"
+EWW_BIN=$(command -v eww 2>/dev/null || true)
 
-eww_bin() { command -v eww 2>/dev/null; }
-
-is_open() { [ -e "$STATE" ] && [ -n "$(eww_bin)" ] && eww -c "$CFG" active-windows 2>/dev/null | grep -q '^dashboard'; }
+is_open() { [ -e "$STATE" ] && [ -n "$EWW_BIN" ] && "$EWW_BIN" -c "$CFG" active-windows 2>/dev/null | grep -q '^dashboard'; }
 
 do_close() {
   rm -f "$STATE"
-  [ -n "$(eww_bin)" ] || exit 0
-  eww -c "$CFG" close dashboard >/dev/null 2>&1
-  eww -c "$CFG" kill >/dev/null 2>&1
+  [ -n "$EWW_BIN" ] || exit 0
+  "$EWW_BIN" -c "$CFG" close dashboard >/dev/null 2>&1
+  "$EWW_BIN" -c "$CFG" kill >/dev/null 2>&1
   exit 0
 }
 
 do_open() {
-  if [ -z "$(eww_bin)" ]; then
+  if [ -z "$EWW_BIN" ]; then
     notify-send -a AutoBSPWN -i dialog-information "Dashboard no disponible" \
       "eww no está instalado (se omite en esta distro). Reinstala con ./Install.sh o mira el README." 2>/dev/null || true
     exit 0
   fi
   [ -f "$CFG/eww.yuck" ] || { notify-send -a AutoBSPWN AutoBSPWN "Falta ~/.config/eww/eww.yuck" 2>/dev/null; exit 1; }
   # Dashboard follows the focused monitor
-  local mon
+  local mon i
   mon=$(bspc query -M -m focused --names 2>/dev/null | head -n1)
-  eww -c "$CFG" ping >/dev/null 2>&1 || { eww -c "$CFG" daemon >/dev/null 2>&1; }
-  for _ in $(seq 1 30); do eww -c "$CFG" ping >/dev/null 2>&1 && break; sleep 0.1; done
-  if [ -n "$mon" ] && eww -c "$CFG" open dashboard --screen "$mon" >/dev/null 2>&1; then
+  "$EWW_BIN" -c "$CFG" ping >/dev/null 2>&1 || { "$EWW_BIN" -c "$CFG" daemon >/dev/null 2>&1; }
+  for ((i = 0; i < 30; i++)); do "$EWW_BIN" -c "$CFG" ping >/dev/null 2>&1 && break; sleep 0.1; done
+  if [ -n "$mon" ] && "$EWW_BIN" -c "$CFG" open dashboard --screen "$mon" >/dev/null 2>&1; then
     :
   else
-    eww -c "$CFG" open dashboard >/dev/null 2>&1 || { notify-send -a AutoBSPWN AutoBSPWN "eww no pudo abrir el dashboard (eww logs)" 2>/dev/null; exit 1; }
+    "$EWW_BIN" -c "$CFG" open dashboard >/dev/null 2>&1 || { notify-send -a AutoBSPWN AutoBSPWN "eww no pudo abrir el dashboard (eww logs)" 2>/dev/null; exit 1; }
   fi
   : >"$STATE"
 }
