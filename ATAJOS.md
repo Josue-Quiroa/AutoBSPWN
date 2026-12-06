@@ -1,5 +1,5 @@
-<!-- autobspwn-atajos v3.4.4 — generado con: ~/.config/bspwm/scripts/keys-help.sh --markdown -->
-# AutoBSPWN 3.4.4 — Atajos y comandos
+<!-- autobspwn-atajos v3.5.0 — generado con: ~/.config/bspwm/scripts/keys-help.sh --markdown -->
+# AutoBSPWN 3.5.0 — Atajos y comandos
 
 **Super** = tecla Windows. Esta misma lista sale en pantalla con **Super + F1** o **Super + /**
 (puedes escribir para filtrar y Enter ejecuta la acción). Se genera leyendo
@@ -211,7 +211,7 @@ Notas:
 | `scope-check [-v] <ip\|host\|CIDR\|URL>` | ¿Dentro del scope? (`~/targets/<ip>/scope.conf`: `in:` / `out:`) |
 | `nmap …` / `ffuf …` | Pasan por el guardia de scope; `--force` para lanzar fuera de scope |
 | `loot <etiqueta> archivo` · `cmd \| loot <etiqueta>` · `loot --list` | Guarda loot en `~/targets/<ip>/loot/` con hora, herramienta, origen y sha256 |
-| `autobspwn-update` | `git pull` del repo + `Install.sh --update` (sólo configs; conserva tus ediciones) |
+| `autobspwn-update [--force]` | `git pull` del repo + `Install.sh --update` (sólo configs; conserva tus ediciones; `--force` sobrescribe todo con backup previo) |
 | `autobspwn-update --list-backups` · `--rollback [N]` | Ver los backups · volver al de antes del último update (tus targets no se tocan) |
 | `autobspwn-doctor [--quiet]` | Revisa dependencias, versiones y configs: OK / WARN / FAIL (exit 0/1/2) |
 | `autobspwn-monitor [--res WxH\|--ask\|--auto\|--status]` | Repara las pantallas (igual que Super+Alt+Shift+r) con la resolución guardada; si no hay, la pregunta. `--res` fija otra, `--status` compara xrandr y bspwm |
