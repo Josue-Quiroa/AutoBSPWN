@@ -7,7 +7,7 @@
 # *MATE* session show dunst popups. This keeps each desktop with its own daemon:
 #   bspwm running  → dunst with the AutoBSPWN config
 #   anything else  → the desktop's own daemon (MATE / XFCE / GNOME…), dunst as last resort
-uid=$(id -u)
+uid=$UID
 
 if pgrep -u "$uid" -x bspwm >/dev/null 2>&1; then
   exec dunst -config "$HOME/.config/dunst/dunstrc"
@@ -15,7 +15,9 @@ fi
 
 # Not in bspwm: delegate to a non-dunst system service for the name, preferring the
 # current desktop's (XDG_CURRENT_DESKTOP=MATE → org.freedesktop.mate.Notifications.service)
-desk=$(printf '%s' "${XDG_CURRENT_DESKTOP:-${DESKTOP_SESSION:-}}" | tr '[:upper:]' '[:lower:]' | cut -d: -f1)
+desk=${XDG_CURRENT_DESKTOP:-${DESKTOP_SESSION:-}}
+desk=${desk%%:*}
+desk=${desk,,}
 files=()
 for f in /usr/share/dbus-1/services/*.service /usr/local/share/dbus-1/services/*.service; do
   [ -f "$f" ] || continue

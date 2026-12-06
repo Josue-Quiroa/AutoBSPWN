@@ -1,5 +1,14 @@
 #!/usr/bin/env bash
-# AutoBSPWN v3.3.0 — clear the focus target (history is kept for the Target HUD)
-rm -f "$HOME/.config/bspwm/focus_ip" "$HOME/.config/bspwm/focus_name"
-notify-send -a AutoBSPWN AutoBSPWN "Focus limpiado" 2>/dev/null || true
-echo "Focus limpiado"
+# AutoBSPWN v3.4.5 — shim → autobspwn clear-focus (multicall Rust binary)
+set -euo pipefail
+_ab_bin() {
+  local here b
+  here=$(dirname "$(readlink -f "$0")")
+  for b in "${AUTOBSPWN_BIN:-}" "$HOME/.local/bin/autobspwn" \
+           "$here/../target/release/autobspwn" "$here/../target/debug/autobspwn"; do
+    [ -n "$b" ] && [ -x "$b" ] && { printf '%s\n' "$b"; return 0; }
+  done
+  command -v autobspwn 2>/dev/null
+}
+BIN=$(_ab_bin) || { echo "clearFocus: falta el binario autobspwn" >&2; exit 127; }
+exec "$BIN" clear-focus "$@"

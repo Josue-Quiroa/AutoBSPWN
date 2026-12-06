@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
-# AutoBSPWN v3.3.0 — kept for compatibility: polybar-theme <tema> == theme-sync <tema>
-if [ -x "$HOME/.local/bin/theme-sync" ]; then
-  exec "$HOME/.local/bin/theme-sync" "$@"
-fi
-exec theme-sync "$@"
+# AutoBSPWN v3.4.5 — kept for compatibility: polybar-theme <tema> == theme-sync <tema>
+set -euo pipefail
+_ab_bin() {
+  local here b
+  here=$(dirname "$(readlink -f "$0")")
+  for b in "${AUTOBSPWN_BIN:-}" "$HOME/.local/bin/autobspwn" \
+           "$here/../target/release/autobspwn" "$here/../target/debug/autobspwn"; do
+    [ -n "$b" ] && [ -x "$b" ] && { printf '%s\n' "$b"; return 0; }
+  done
+  command -v autobspwn 2>/dev/null
+}
+BIN=$(_ab_bin) || { echo "polybar-theme: falta el binario autobspwn" >&2; exit 127; }
+exec "$BIN" theme-sync "$@"

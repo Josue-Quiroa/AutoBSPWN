@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
-if [ -n "${1:-}" ]; then
-  [ -r "$1" ] || { echo "No se puede leer: $1" >&2; exit 1; }
-  IN=$(cat -- "$1")
-else
-  IN=$(cat)
-fi
-printf '%s\n' "$IN" | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}' | sort -u
+# AutoBSPWN v3.4.5 — shim → autobspwn extract-hosts (multicall Rust binary)
+set -euo pipefail
+_ab_bin() {
+  local here b
+  here=$(dirname "$(readlink -f "$0")")
+  for b in "${AUTOBSPWN_BIN:-}" "$HOME/.local/bin/autobspwn" \
+           "$here/../target/release/autobspwn" "$here/../target/debug/autobspwn"; do
+    [ -n "$b" ] && [ -x "$b" ] && { printf '%s\n' "$b"; return 0; }
+  done
+  command -v autobspwn 2>/dev/null
+}
+BIN=$(_ab_bin) || { echo "extractHosts: falta el binario autobspwn" >&2; exit 127; }
+exec "$BIN" extract-hosts "$@"
