@@ -1,7 +1,14 @@
 #!/usr/bin/env bash
-# AutoBSPWN v3.4.2 — note <texto…>: one-line note for the active target (~/targets/<ip>/notes.md)
-# or ~/notes/inbox.md when there is none. Without text it opens the Super+Alt+n popup.
-#   note --list · note --rm N [M…|2,5|3-6] · note --rm-all · note --manage · note --help
-q="$HOME/.config/bspwm/scripts/quick-note.sh"
-[ -x "$q" ] || q="$(dirname "$(readlink -f "$0")")/../config/bspwm/scripts/quick-note.sh"
-exec "$q" "$@"
+# AutoBSPWN v3.4.5 — shim → autobspwn note (multicall Rust binary)
+set -euo pipefail
+_ab_bin() {
+  local here b
+  here=$(dirname "$(readlink -f "$0")")
+  for b in "${AUTOBSPWN_BIN:-}" "$HOME/.local/bin/autobspwn" \
+           "$here/../target/release/autobspwn" "$here/../target/debug/autobspwn"; do
+    [ -n "$b" ] && [ -x "$b" ] && { printf '%s\n' "$b"; return 0; }
+  done
+  command -v autobspwn 2>/dev/null
+}
+BIN=$(_ab_bin) || { echo "note: falta el binario autobspwn" >&2; exit 127; }
+exec "$BIN" note "$@"
