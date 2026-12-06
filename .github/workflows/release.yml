@@ -1,10 +1,16 @@
-# Build and publish static musl autobspwn binary on version tags (v*)
+# Build and publish static musl autobspwn binary on version tags (v*) or VERSION bumps on main
 name: Release
 
 on:
   push:
     tags:
       - 'v*'
+    branches:
+      - main
+    paths:
+      - 'VERSION'
+      - '.github/workflows/release.yml'
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -14,18 +20,66 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Determine release tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            VER=$(tr -d '[:space:]' < VERSION)
+            TAG="v${VER}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release ${TAG} already exists; skipping."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Install musl target
+        if: steps.tag.outputs.exists == 'false'
         run: rustup target add x86_64-unknown-linux-musl
       - name: Build static autobspwn-x86_64
+        if: steps.tag.outputs.exists == 'false'
         run: |
+          set -euo pipefail
           cargo build --release --locked --target x86_64-unknown-linux-musl
           cp target/x86_64-unknown-linux-musl/release/autobspwn autobspwn-x86_64
           sha256sum autobspwn-x86_64 > autobspwn-x86_64.sha256
       - name: Publish GitHub Release
+        if: steps.tag.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
+          set -euo pipefail
+          cat > release-notes.md <<'NOTES'
+          ## AutoBSPWN v3.5.0
+
+          Arquitectura **híbrida Rust + Bash** orientada a velocidad, seguridad de parsing y cero fricción de instalación en **Parrot OS 6/7** y **Kali Linux**:
+
+          ### Novedades principales
+          - **Binario único multicall `autobspwn` en Rust (`x86_64-unknown-linux-musl`, estático, sin dependencias de glibc):** incluido en `bin/autobspwn-x86_64` con verificación SHA-256 en `Install.sh` y adjunto en este Release. Despacha vía symlinks en `~/.local/bin/` para `scope-check`, wrappers `nmap`/`ffuf`, `setFocus`, `clearFocus`, `targetFav`, `extractHosts`, `loot`, `note`, `tscan`, `theme-sync`, `autobspwn-doctor`, `autobspwn-update`, `deploy` y Target HUD de Polybar (`focus_ip.sh`).
+          - **Nueva bandera `-f` / `--force`:** disponible en `./Install.sh --update --force`, `./Install.sh --force` y `autobspwn-update --force` para sobrescribir todas las configs y limpiar `*.autobspwn-new` (crea backup previo para `--rollback` y conserva `~/targets`, `~/vpn`, `targets.tsv`, `target-commands.conf` y `state`).
+          - **Rendimiento y endurecimiento:** parsing declarativo de `.theme` sin `source` de shell (`theme-sync`, `bspwmrc`, `lock.sh`), eliminación de `eval` en `calendar.sh`, escapado Pango en `target-menu.sh`/`vpn-menu.sh`, PID/log de OpenVPN en `$AB_CACHE`, `chmod 700` en `~/targets`, y hot paths de Polybar/bspwm sin forks innecesarios.
+          - **VMware / VirtualBox estable:** `monitors.sh` y `autobspwn-monitor` se mantienen en Bash nativo con el flujo probado en VMware.
+
+          ### Instalación / Actualización
+          ```bash
+          # Instalación nueva
+          git clone https://github.com/Josue-Quiroa/AutoBSPWN.git && cd AutoBSPWN && ./Install.sh
+
+          # Actualizar instalación existente (sobrescribiendo todo limpio con backup previo)
+          autobspwn-update --force
+          ```
+          NOTES
+          gh release create "${TAG}" \
             autobspwn-x86_64 autobspwn-x86_64.sha256 \
-            --title "AutoBSPWN ${GITHUB_REF_NAME}" \
-            --generate-notes
+            --target "${GITHUB_SHA}" \
+            --title "AutoBSPWN ${TAG}" \
+            --notes-file release-notes.md
