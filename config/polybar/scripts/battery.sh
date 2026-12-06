@@ -9,8 +9,9 @@ for b in /sys/class/power_supply/BAT*; do
   break
 done
 [ -z "$bat" ] && exit 0
-cap=$(cat "$bat/capacity" 2>/dev/null || true)
-stat=$(cat "$bat/status" 2>/dev/null || true)
+cap='' stat=''
+[ -r "$bat/capacity" ] && read -r cap <"$bat/capacity" || true
+[ -r "$bat/status" ] && read -r stat <"$bat/status" || true
 [[ "$cap" =~ ^[0-9]+$ ]] || exit 0
 icon=󰁹
 case "$stat" in

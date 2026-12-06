@@ -5,7 +5,7 @@
 C=$HOME/.cache/autobspwn-updates
 mkdir -p "$(dirname "$C")"
 MAX=900
-now=$(date +%s)
+printf -v now '%(%s)T' -1
 age=99999
 if [ -f "$C" ]; then
   mtime=$(stat -c %Y "$C" 2>/dev/null || echo 0)
@@ -16,7 +16,7 @@ if [ "$age" -ge "$MAX" ]; then
   [[ "$count" =~ ^[0-9]+$ ]] || count=0
   tmp=$(mktemp "${C}.XXXXXX") && printf '%s\n' "$count" >"$tmp" && mv -f "$tmp" "$C" || rm -f "$tmp"
 else
-  count=$(cat "$C" 2>/dev/null || echo 0)
+  read -r count <"$C" 2>/dev/null || count=0
 fi
 [[ "$count" =~ ^[0-9]+$ ]] || count=0
 if [ "$count" -gt 0 ]; then

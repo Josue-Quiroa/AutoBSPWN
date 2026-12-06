@@ -35,8 +35,9 @@ case "${1:-}" in
     v=${2%.*}; [[ $v =~ ^[0-9]+$ ]] || exit 0; [ "$v" -gt 100 ] && v=100
     pactl set-sink-volume @DEFAULT_SINK@ "$v%" 2>/dev/null || amixer -q set Master "$v%" 2>/dev/null || true ;;
   bright)
+    bl=(/sys/class/backlight/*)
     if command -v brightnessctl >/dev/null 2>&1 && brightnessctl -m >/dev/null 2>&1 \
-       && [ -n "$(ls /sys/class/backlight 2>/dev/null)" ]; then
+       && [ -e "${bl[0]}" ]; then
       brightnessctl -m 2>/dev/null | cut -d, -f4 | tr -d % | head -n1
     elif command -v xbacklight >/dev/null 2>&1 && xbacklight -get >/dev/null 2>&1; then
       xbacklight -get | cut -d. -f1

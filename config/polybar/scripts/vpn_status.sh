@@ -34,7 +34,8 @@ vpn_ifaces() {
       esac
     fi
     [ -n "$prio" ] || continue
-    flags=$(cat "$d/flags" 2>/dev/null || echo 0)
+    flags=0
+    [ -r "$d/flags" ] && read -r flags <"$d/flags" 2>/dev/null || flags=0
     (( flags & 1 )) || continue                # IFF_UP
     addr=$(ip -4 -o addr show dev "$i" 2>/dev/null | awk '{print $4; exit}' | cut -d/ -f1)
     [ -n "$addr" ] || continue
@@ -65,7 +66,16 @@ fi
 
 NM=
 if command -v nmcli >/dev/null 2>&1; then
-  NM=$(nmcli -t -f NAME,TYPE c show --active 2>/dev/null | awk -F: '$2=="vpn" || $2=="wireguard"{print $1; exit}')
+  while IFS= read -r line; do
+    t=${line##*:}
+    case "$t" in
+      vpn|wireguard)
+        n=${line%:*}
+        NM=${n//\\:/:}
+        break
+        ;;
+    esac
+  done < <(nmcli -t -f NAME,TYPE c show --active 2>/dev/null)
 fi
 # Profile started from vpn-menu.sh (openvpn / wg-quick files in ~/vpn)
 LABEL=$NM

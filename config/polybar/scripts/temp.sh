@@ -6,28 +6,28 @@
 read_milli() {
   local z=$1 v
   [ -r "$z" ] || return 1
-  v=$(cat "$z" 2>/dev/null) || return 1
+  read -r v <"$z" 2>/dev/null || return 1
   [[ "$v" =~ ^[0-9]+$ ]] || return 1
   [ "$v" -gt 1000 ] || return 1
   echo $((v / 1000))
 }
 
 t=
-# Preferred thermal zone types
 for zone in /sys/class/thermal/thermal_zone*; do
   [ -d "$zone" ] || continue
-  typ=$(cat "$zone/type" 2>/dev/null || true)
+  typ=''
+  [ -r "$zone/type" ] && read -r typ <"$zone/type" || true
   case "$typ" in
     x86_pkg_temp|k10temp|zenpower|cpu-thermal|cpu)
       t=$(read_milli "$zone/temp") && break
       ;;
   esac
 done
-# hwmon CPU-ish
 if [ -z "$t" ]; then
   for n in /sys/class/hwmon/hwmon*; do
     [ -f "$n/name" ] || continue
-    typ=$(cat "$n/name" 2>/dev/null || true)
+    typ=''
+    read -r typ <"$n/name" 2>/dev/null || true
     case "$typ" in
       k10temp|coretemp|zenpower|cpu|cpu_thermal|acpitz)
         t=$(read_milli "$n/temp1_input") && break
@@ -35,7 +35,6 @@ if [ -z "$t" ]; then
     esac
   done
 fi
-# Any remaining thermal zone with a plausible value
 if [ -z "$t" ]; then
   for z in /sys/class/thermal/thermal_zone*/temp /sys/class/hwmon/hwmon*/temp1_input; do
     t=$(read_milli "$z") && break

@@ -32,13 +32,13 @@ else
 fi
 
 # Only this user's bars (pkill from procps; killall/psmisc is not always installed)
-pkill -u "$(id -u)" -x polybar 2>/dev/null || true
-for _ in $(seq 1 20); do
-  pgrep -u "$(id -u)" -x polybar >/dev/null 2>&1 || break
+pkill -u "$UID" -x polybar 2>/dev/null || true
+for ((i = 0; i < 20; i++)); do
+  pgrep -u "$UID" -x polybar >/dev/null 2>&1 || break
   sleep 0.1
 done
-if pgrep -u "$(id -u)" -x polybar >/dev/null 2>&1; then
-  pkill -9 -u "$(id -u)" -x polybar 2>/dev/null || true
+if pgrep -u "$UID" -x polybar >/dev/null 2>&1; then
+  pkill -9 -u "$UID" -x polybar 2>/dev/null || true
   sleep 0.1
 fi
 

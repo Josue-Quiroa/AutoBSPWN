@@ -1,18 +1,21 @@
 # shellcheck shell=bash
-# AutoBSPWN v3.4.0 — shared theme colors for polybar scripts (source me; do not execute).
-# Reads ~/.config/polybar/colors.ini (spaces around '=' are optional).
-# AB_PILL=1 (set in the module's exec line) = the module sits on a colored accent island
-# (shade1..3): normal colors are swapped for on-shade / on-shade-dim so text stays readable.
+# AutoBSPWN v3.4.5 — shared theme colors for polybar scripts (source me; do not execute).
+# Pure-Bash INI/state parser: zero awk forks per polybar poll tick.
 _polycolor_raw() {
-  local key="$1" def="$2" file="${HOME}/.config/polybar/colors.ini" val=
-  [ -f "$file" ] && val=$(awk -F= -v k="$key" '
-    {
-      gsub(/^[ \t]+|[ \t]+$/, "", $1)
-      gsub(/^[ \t]+|[ \t]+$/, "", $2)
-      if ($1 == k) { print $2; exit }
-    }' "$file")
-  printf '%s\n' "${val:-$def}"
+  local key="$1" def="$2" file="${HOME}/.config/polybar/colors.ini" line k v
+  if [ -r "$file" ]; then
+    while IFS='=' read -r k v; do
+      k="${k#"${k%%[![:space:]]*}"}"; k="${k%"${k##*[![:space:]]}"}"
+      if [ "$k" = "$key" ]; then
+        v="${v#"${v%%[![:space:]]*}"}"; v="${v%"${v##*[![:space:]]}"}"
+        [ -n "$v" ] && { printf '%s\n' "$v"; return 0; }
+        break
+      fi
+    done <"$file"
+  fi
+  printf '%s\n' "$def"
 }
+
 polycolor() {
   local key="${1:-}" def="${2:-#cdd6f4}"
   [ -n "$key" ] || { printf '%s\n' "$def"; return 0; }
@@ -28,6 +31,12 @@ polycolor() {
 
 # v3.4 presentation / recording mode (Super+F12): true when ~/.config/autobspwn/state has present=1
 present_mode() {
-  local f="${AUTOBSPWN_STATE:-$HOME/.config/autobspwn/state}"
-  [ -r "$f" ] && [ "$(awk 'index($0, "present=") == 1 { v = substr($0, 9) } END { print v }' "$f" 2>/dev/null)" = 1 ]
+  local f="${AUTOBSPWN_STATE:-$HOME/.config/autobspwn/state}" line val=''
+  [ -r "$f" ] || return 1
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      present=*) val=${line#present=} ;;
+    esac
+  done <"$f"
+  [ "$val" = 1 ]
 }
