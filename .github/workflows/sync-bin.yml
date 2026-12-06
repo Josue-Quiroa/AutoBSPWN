@@ -1,0 +1,62 @@
+# Build static musl bin/autobspwn-x86_64 (+ .sha256) and ensure +x modes on scripts/Install.sh
+name: Sync Prebuilt Binary
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/sync-bin.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-bin-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install musl target
+        run: rustup target add x86_64-unknown-linux-musl
+      - name: Build static autobspwn-x86_64
+        run: |
+          cargo build --release --locked --target x86_64-unknown-linux-musl
+          install -m 0755 target/x86_64-unknown-linux-musl/release/autobspwn bin/autobspwn-x86_64
+          (cd bin && sha256sum autobspwn-x86_64 > autobspwn-x86_64.sha256)
+      - name: Restore executable permissions on scripts and Install.sh
+        run: |
+          set -euo pipefail
+          chmod +x Install.sh bin/autobspwn-x86_64 config/bspwm/bspwmrc config/polybar/launch.sh tests/run.sh
+          chmod +x scripts/* config/bspwm/scripts/*.sh config/eww/scripts/*.sh config/polybar/scripts/*.sh
+          chmod 644 config/bspwm/scripts/lib.sh config/polybar/scripts/libcolors.sh
+      - name: Verify Rust tests, shellcheck, and bats with built binary
+        env:
+          TERM: xterm
+        run: |
+          set -euo pipefail
+          cargo test
+          sudo apt-get update -qq && sudo apt-get install -y -qq tmux
+          ./tests/run.sh --print-output-on-failure
+      - name: Commit updated binary and executable modes if changed
+        run: |
+          set -euo pipefail
+          git add -A bin/autobspwn-x86_64 bin/autobspwn-x86_64.sha256 \
+            Install.sh config/bspwm/bspwmrc config/polybar/launch.sh \
+            scripts config/bspwm/scripts config/eww/scripts config/polybar/scripts tests/run.sh
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "chore(bin): build static musl autobspwn-x86_64 and sync executable modes"
+            git push origin HEAD:main
+          else
+            echo "Binary and file modes already up to date."
+          fi

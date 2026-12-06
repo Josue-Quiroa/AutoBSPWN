@@ -7,10 +7,11 @@ Barra limpia y redondeada · dashboard eww · animaciones y blur · bloqueo dese
 
 <br>
 
-![Versión](https://img.shields.io/badge/versión-3.4.5-B39DDB?style=for-the-badge)
+![Versión](https://img.shields.io/badge/versión-3.5.0-B39DDB?style=for-the-badge)
 ![Parrot](https://img.shields.io/badge/Parrot_OS-Home_%7C_Security-16B1C6?style=for-the-badge&logo=parrotsecurity&logoColor=white)
 ![Kali](https://img.shields.io/badge/Kali-compatible-557C94?style=for-the-badge&logo=kalilinux&logoColor=white)
 ![BSPWM](https://img.shields.io/badge/WM-bspwm-8A5CF6?style=for-the-badge)
+![Rust](https://img.shields.io/badge/Rust-multicall-DEA584?style=for-the-badge&logo=rust&logoColor=white)
 ![Shell](https://img.shields.io/badge/Bash-shellcheck_clean-4EAA25?style=for-the-badge&logo=gnubash&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-A8C957?style=for-the-badge)
 
@@ -25,7 +26,7 @@ Barra limpia y redondeada · dashboard eww · animaciones y blur · bloqueo dese
 ## Contenido
 
 - [Instalación](#instalación) · [Actualizar](#actualizar)
-- [Qué incluye](#qué-incluye) · [Novedades 3.4.5](#novedades-345) · [Novedades 3.4.4](#novedades-344) · [Novedades 3.4.3](#novedades-343) · [Novedades 3.4.2](#novedades-342) · [Novedades 3.4.1](#novedades-341) · [Novedades 3.4.0](#novedades-340) · [Novedades 3.3.1](#novedades-331) · [Novedades 3.3.0](#novedades-330)
+- [Qué incluye](#qué-incluye) · [Novedades 3.5.0](#novedades-350) · [Novedades 3.4.5](#novedades-345) · [Novedades 3.4.4](#novedades-344) · [Novedades 3.4.3](#novedades-343) · [Novedades 3.4.2](#novedades-342) · [Novedades 3.4.1](#novedades-341) · [Novedades 3.4.0](#novedades-340) · [Novedades 3.3.1](#novedades-331) · [Novedades 3.3.0](#novedades-330)
 - [Atajos esenciales](#atajos-esenciales)
 - [Flujo de pentest](#flujo-de-pentest)
 - [Herramientas de Parrot Security](#herramientas-de-parrot-security-opcional)
@@ -53,6 +54,7 @@ Tu escritorio MATE o KDE sigue intacto. Dentro, pulsa **`Super`+`F1`** para ver 
 | `./Install.sh -y --tools basic` | Sin preguntas, con tools básicas |
 | `./Install.sh --list-tools` | Lista categorías de tools y sale |
 | `./Install.sh --update` | Sólo sincroniza dotfiles/scripts/temas (ver [Actualizar](#actualizar)) |
+| `./Install.sh --update --force` | Fuerza sobreescritura limpia de todas las configs (hace backup antes) |
 
 > **Requisitos:** usuario con `sudo` (no root), sesión **X11**, ~1 GB libre. Parrot 6/7 Home, Parrot Security o Kali rolling.
 
@@ -67,6 +69,7 @@ Tu escritorio MATE o KDE sigue intacto. Dentro, pulsa **`Super`+`F1`** para ver 
 --skip-fonts           no descargar Nerd Fonts
 --disable-backports    comentar repos *-backports de Parrot (opt-in)
 --update               sólo configs/scripts/temas/wallpapers/ATAJOS (sin apt, upgrade, fuentes ni tools)
+-f, --force            sobrescribe todas las configs/scripts (pisa ediciones previas; hace backup antes)
 -n, --nickname NAME    obsoleta (se ignora; los fondos ya no llevan texto)
 ```
 </details>
@@ -82,6 +85,7 @@ Hace `git pull --ff-only` en tu clon de AutoBSPWN y luego `./Install.sh --update
 - **Tus cambios no se pisan.** El instalador recuerda qué versión de cada archivo dejó (`~/.config/autobspwn/manifest.tsv`). Si editaste uno (p. ej. `sxhkdrc` o `.zshrc`), se conserva el tuyo y la versión nueva queda al lado como `archivo.autobspwn-new` para que la compares. `targets.tsv`, `target-commands.conf` y los `scope.conf` son tuyos: sólo se crean si faltan. Tu tema actual se mantiene.
 - Alias y exports propios: ponlos en `~/.zshrc.local` (nunca se toca) y así `.zshrc` sigue recibiendo mejoras.
 - Encuentra el clon en `~/.config/autobspwn/repo` (lo escribe el instalador), `$AUTOBSPWN_REPO`, `~/AutoBSPWN`, `~/git/`, `~/tools/`, `~/Downloads/`… Si no hay ninguno te dice cómo clonarlo: `git clone https://github.com/Josue-Quiroa/AutoBSPWN ~/AutoBSPWN && autobspwn-update --repo ~/AutoBSPWN`.
+- `autobspwn-update --force` sobrescribe todas las configs y limpia `*.autobspwn-new` (manteniendo backup previo y sin tocar tus targets, favoritos ni `state`).
 - `autobspwn-update --no-pull` sincroniza sin tocar git; si el pull no es fast-forward (cambios locales) no hace nada y te lo explica.
 - ¿Algo salió mal? `autobspwn-update --rollback` vuelve a los dotfiles de antes del último update (`--list-backups` para elegir otro) y `autobspwn-doctor` revisa dependencias y configs.
 
@@ -102,6 +106,18 @@ Hace `git pull --ff-only` en tu clon de AutoBSPWN y luego `./Install.sh --update
 | 🔎 **Rofi** | Menús compactos con iconos y esquinas redondeadas |
 | 🎯 **Pentest** | Target HUD con targets guardados, comandos rápidos, **scope guard**, recon `tscan`, **loot ledger** y timeline por target; VPN/lab switcher, portapapeles, launcher de tools |
 | ⚡ **Extras** | Calendario, hoja de atajos, capturas, menú de escritorio, scratchpad con hasta 4 terminales tmux (Alt+1…4) |
+
+### Novedades 3.5.0
+
+Arquitectura **híbrida Rust + Bash** orientada a velocidad, seguridad de parsing y cero fricción de instalación:
+
+- **Binario único multicall `autobspwn` en Rust (~913 KB, estático `musl`):** incluido en `bin/autobspwn-x86_64` con verificación SHA-256 (no necesitas tener Rust/Cargo en tu VM; corre directo en Parrot 6, Parrot 7 y Kali). Se despacha vía symlinks en `~/.local/bin/` para `scope-check`, wrappers `nmap`/`ffuf`, `setFocus`, `clearFocus`, `targetFav`, `extractHosts`, `loot`, `note`, `tscan`, `theme-sync`, `autobspwn-doctor`, `autobspwn-update`, el motor de `manifest.tsv`/`deploy` y el Target HUD de Polybar (`focus_ip.sh`).
+- **Seguridad y rendimiento:**
+  - `theme-sync`, `bspwmrc` y `lock.sh` parsean `.theme` de forma declarativa (sin `source` de shell); `calendar.sh` elimina `eval`; escapado Pango en `target-menu.sh` y `vpn-menu.sh`; PID/log de OpenVPN en `$AB_CACHE`; `chmod 700` en `~/targets`.
+  - Listas `-iL` de miles de IPs en el wrapper de `nmap` evaluadas en milisegundos; `loot` con SHA-256 nativo e inspección de `/proc` sin `ps|awk`.
+  - Hot paths de Polybar (`libcolors.sh`, `clock.sh`, `battery.sh`, `temp.sh`, `updates.sh`, `vpn_status.sh`, `present-mode.sh`) y de `bspwm` (`desktop.sh`, `float-mode.sh`) optimizados para eliminar forks innecesarios en cada tick o pulsación.
+- **VMware sin regresiones:** `monitors.sh` y `autobspwn-monitor` se mantienen en Bash nativo con el flujo probado en VMware Workstation / VirtualBox.
+- **Nueva bandera `-f` / `--force`:** disponible en `./Install.sh --update --force`, `./Install.sh --force` y `autobspwn-update --force` para forzar una reinstalación limpia de todas las configs (con backup previo para `--rollback`).
 
 ### Novedades 3.4.5
 

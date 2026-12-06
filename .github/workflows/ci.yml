@@ -1,4 +1,4 @@
-# AutoBSPWN CI: shellcheck on every shell script + the bats suite, on push and pull requests.
+# AutoBSPWN CI: Rust (check + clippy + unit tests), shellcheck on every shell script, and bats suite.
 name: CI
 
 on:
@@ -9,6 +9,19 @@ permissions:
   contents: read
 
 jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust toolchain
+        run: rustup component add clippy
+      - name: cargo check
+        run: cargo check --all-targets
+      - name: cargo clippy (-D warnings)
+        run: cargo clippy --all-targets -- -D warnings
+      - name: cargo test
+        run: cargo test
+
   shellcheck:
     runs-on: ubuntu-latest
     steps:
@@ -36,6 +49,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Build autobspwn release binary
+        run: cargo build --release
       - name: tmux (scratchpad tests)
         run: sudo apt-get update -qq && sudo apt-get install -y -qq tmux
       - name: bats (vendored bats-core)
